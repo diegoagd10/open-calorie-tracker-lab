@@ -8,10 +8,10 @@ import {
   readBody,
 } from '../../../../_shared/_lib/private-route'
 import { itemId } from '../../../_lib/item-id'
+import { readLoggedAt } from '../../../_lib/read-logged-at'
 import { removeWaterEntry, updateWaterEntry } from '../../../_lib/water-entries'
 
 const NOT_FOUND = 'This entry or container does not exist'
-const DAY_MS = 24 * 60 * 60 * 1000
 
 const entryId = async ({ params }: RouteContext<'/api/water-entries/[id]'>): Promise<number> =>
   itemId((await params).id)
@@ -25,9 +25,13 @@ export async function PATCH(
     if (refusal) return refusal
     if (Object.keys(input).length === 0)
       return invalidInput([{ field: 'body', detail: 'Send what changes' }])
-    if (input.loggedAt !== undefined && new Date(input.loggedAt).getTime() > Date.now() + DAY_MS)
-      return invalidInput([{ field: 'loggedAt', detail: 'Send a day that has begun' }])
-    const entry = await updateWaterEntry(userId, await entryId(context), input)
+    const { loggedAt: time, ...edit } = input
+    const { loggedAt, refusal: notBegun } = time === undefined ? {} : readLoggedAt(time)
+    if (notBegun) return notBegun
+    const entry = await updateWaterEntry(userId, await entryId(context), {
+      ...edit,
+      ...(loggedAt && { loggedAt }),
+    })
     return entry ? { status: 200, data: entry } : notFound(NOT_FOUND)
   }, WaterEntry)
 }

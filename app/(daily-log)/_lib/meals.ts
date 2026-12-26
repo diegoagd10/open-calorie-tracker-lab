@@ -1,18 +1,11 @@
-import { and, asc, desc, eq, gte, inArray, lt, notInArray } from 'drizzle-orm'
+import { Param, and, asc, desc, eq, gte, inArray, lt, notInArray } from 'drizzle-orm'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { database } from '../../_shared/_lib/database'
 import { meal, mealIngredient } from '../../_shared/_lib/schema'
-import type {
-  Ingredient,
-  IngredientEdit,
-  Meal,
-  MealEdit,
-  MealGroup,
-  MealIngredient,
-  NewMeal,
-} from './api/models'
+import type { Ingredient, IngredientEdit, Meal, MealIngredient, NewMeal } from './api/models'
 import type { MealSearch } from './meal-search.model'
 import { tapTime } from './tap-time'
+import type { TimedMealEdit, TimedMealGroup } from './timed-edit.model'
 import { toIngredient } from './to-ingredient'
 
 const MOST_REMEMBERED = 500
@@ -29,8 +22,8 @@ export const findMeals = async (
     .where(
       and(
         eq(meal.userId, userId),
-        start && gte(meal.loggedAt, start),
-        end && lt(meal.loggedAt, end),
+        start && gte(meal.loggedAt, new Param(start, meal.loggedAt)),
+        end && lt(meal.loggedAt, new Param(end, meal.loggedAt)),
         ids && inArray(meal.id, ids),
       ),
     )
@@ -108,7 +101,7 @@ export const removeEmptyMeals = (
 
 export const arrangeMeals = async (
   userId: string,
-  groups: MealGroup[],
+  groups: TimedMealGroup[],
 ): Promise<Meal[] | undefined> => {
   const db = await database()
   const ids = groups.flatMap(({ ingredientIds }) => ingredientIds)
@@ -120,19 +113,12 @@ export const arrangeMeals = async (
   await db.batch([
     db
       .insert(meal)
-      .values(
-        groups.map(({ id, name, loggedAt }) => ({
-          id,
-          userId,
-          name,
-          loggedAt: new Date(loggedAt),
-        })),
-      )
+      .values(groups.map(({ id, name, loggedAt }) => ({ id, userId, name, loggedAt })))
       .onConflictDoNothing(),
     ...groups.flatMap(({ id, name, loggedAt, ingredientIds }) => [
       db
         .update(meal)
-        .set({ name, loggedAt: new Date(loggedAt) })
+        .set({ name, loggedAt })
         .where(and(eq(meal.userId, userId), eq(meal.id, id))),
       db
         .update(mealIngredient)
@@ -147,12 +133,12 @@ export const arrangeMeals = async (
 export const updateMeal = async (
   userId: string,
   id: string,
-  { loggedAt, ...edit }: MealEdit,
+  edit: TimedMealEdit,
 ): Promise<Meal | undefined> => {
   const db = await database()
   await db
     .update(meal)
-    .set({ ...edit, ...(loggedAt !== undefined && { loggedAt: new Date(loggedAt) }) })
+    .set(edit)
     .where(and(eq(meal.userId, userId), eq(meal.id, id)))
   return findMeal(userId, id)
 }

@@ -1,9 +1,12 @@
-import { and, desc, eq, gte, lt } from 'drizzle-orm'
+import { Param, and, desc, eq, gte, lt } from 'drizzle-orm'
 import { database } from '../../_shared/_lib/database'
+import type { LoggedAt } from '../../_shared/_lib/logged-at.model'
 import { waterContainer, waterEntry } from '../../_shared/_lib/schema'
 import type { DayRange } from './day-range.model'
-import type { NewWaterEntry, WaterEntry, WaterEntryEdit } from './api/models'
+import { toLoggedAt } from './logged-at'
+import type { NewWaterEntry, WaterEntry } from './api/models'
 import { tapTime } from './tap-time'
+import type { TimedWaterEdit } from './timed-edit.model'
 import type { UsedContainer } from './used-container.model'
 
 const toWaterEntry = ({
@@ -46,8 +49,8 @@ export const findWaterEntries = async (
     .where(
       and(
         eq(waterEntry.userId, userId),
-        gte(waterEntry.loggedAt, start),
-        lt(waterEntry.loggedAt, end),
+        gte(waterEntry.loggedAt, new Param(start, waterEntry.loggedAt)),
+        lt(waterEntry.loggedAt, new Param(end, waterEntry.loggedAt)),
       ),
     )
     .orderBy(desc(waterEntry.loggedAt), desc(waterEntry.id))
@@ -69,7 +72,7 @@ export const findWaterEntry = async (
 export const createWaterEntry = async (
   userId: string,
   { amount, containerId }: Pick<NewWaterEntry, 'amount' | 'containerId'>,
-  loggedAt: Date = new Date(),
+  loggedAt: LoggedAt = toLoggedAt(new Date()),
 ): Promise<WaterEntry> => {
   const container = containerId === undefined ? {} : await usedContainer(userId, containerId)
   const db = await database()
@@ -102,7 +105,7 @@ export const logTap = async (
 export const updateWaterEntry = async (
   userId: string,
   id: number,
-  { amount, loggedAt, containerId }: WaterEntryEdit,
+  { amount, loggedAt, containerId }: TimedWaterEdit,
 ): Promise<WaterEntry | undefined> => {
   const container = containerId === undefined ? {} : await usedContainer(userId, containerId)
   if (!container) return undefined
@@ -111,7 +114,7 @@ export const updateWaterEntry = async (
     .update(waterEntry)
     .set({
       ...(amount !== undefined && { amount }),
-      ...(loggedAt !== undefined && { loggedAt: new Date(loggedAt) }),
+      ...(loggedAt !== undefined && { loggedAt }),
       ...container,
     })
     .where(and(eq(waterEntry.userId, userId), eq(waterEntry.id, id)))
