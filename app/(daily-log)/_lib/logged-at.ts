@@ -1,8 +1,10 @@
 import type { LoggedAt } from '../../_shared/_lib/logged-at.model'
 
-const DAY_MS = 24 * 60 * 60 * 1000
+const LONGEST_DAY_MS = 25 * 60 * 60 * 1000
 
-export const hasBegun = (time: Date): time is LoggedAt => time.getTime() <= Date.now() + DAY_MS
+export const latestLoggedAt = (): number => Date.now() + LONGEST_DAY_MS
+
+export const hasBegun = (time: Date): time is LoggedAt => time.getTime() <= latestLoggedAt()
 
 export const toLoggedAt = (time: Date): LoggedAt => {
   if (!hasBegun(time))
