@@ -10,6 +10,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
+import type { LoggedAt } from './logged-at.model'
 
 const timestamp = (name: string): SQLiteTimestampBuilderInitial<string> =>
   integer(name, { mode: 'timestamp_ms' })
@@ -143,7 +144,7 @@ export const waterEntry = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    loggedAt: timestamp('logged_at').notNull(),
+    loggedAt: timestamp('logged_at').$type<LoggedAt>().notNull(),
     amount: real('amount').notNull(),
     containerId: text('container_id').references(() => waterContainer.id),
     containerName: text('container_name'),
@@ -160,7 +161,7 @@ export const meal = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     name: text('name'),
-    loggedAt: timestamp('logged_at').notNull(),
+    loggedAt: timestamp('logged_at').$type<LoggedAt>().notNull(),
     isNew: integer('is_new', { mode: 'boolean' }).notNull().default(false),
   },
   (table) => [

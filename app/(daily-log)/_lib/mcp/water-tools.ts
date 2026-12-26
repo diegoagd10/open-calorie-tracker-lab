@@ -158,7 +158,7 @@ export const registerWaterTools = (server: McpServer, { userId, scopes }: Outsid
           ...(next !== undefined && { amount: next }),
           ...(used && { containerId: used.id }),
           ...((moment.date ?? moment.time) !== undefined && {
-            loggedAt: momentOf(moment, before.loggedAt).toISOString(),
+            loggedAt: momentOf(moment, before.loggedAt),
           }),
         }
         if (!Object.keys(edit).length) throw new ToolRefusal('Send what changes.')

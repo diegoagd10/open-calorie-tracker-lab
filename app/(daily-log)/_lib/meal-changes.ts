@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { and, eq, inArray } from 'drizzle-orm'
 import { database } from '../../_shared/_lib/database'
+import { LoggedAt } from '../../_shared/_lib/logged-at.model'
 import { meal, mealIngredient } from '../../_shared/_lib/schema'
 import { ToolRefusal } from '../../_shared/_lib/tool-refusal'
 import type { Meal } from './api/models'
@@ -123,17 +124,19 @@ export const saveMealChange = async (userId: string, change: MealChange): Promis
         ),
       ),
     ...change.newMeals.map(({ id, name, loggedAt }) =>
-      db.insert(meal).values({ id, userId, name, loggedAt: new Date(loggedAt), isNew: true }),
+      db
+        .insert(meal)
+        .values({ id, userId, name, loggedAt: LoggedAt.parse(new Date(loggedAt)), isNew: true }),
     ),
     ...(added.length ? [db.insert(mealIngredient).values(added)] : []),
     ...change.groupedMeals.flatMap(({ id, name, loggedAt, ingredientIds }) => [
       db
         .insert(meal)
-        .values({ id, userId, name, loggedAt: new Date(loggedAt) })
+        .values({ id, userId, name, loggedAt: LoggedAt.parse(new Date(loggedAt)) })
         .onConflictDoNothing(),
       db
         .update(meal)
-        .set({ name, loggedAt: new Date(loggedAt) })
+        .set({ name, loggedAt: LoggedAt.parse(new Date(loggedAt)) })
         .where(and(eq(meal.userId, userId), eq(meal.id, id))),
       db
         .update(mealIngredient)
@@ -147,7 +150,7 @@ export const saveMealChange = async (userId: string, change: MealChange): Promis
           .update(meal)
           .set({
             ...(name !== undefined && { name }),
-            ...(loggedAt !== undefined && { loggedAt: new Date(loggedAt) }),
+            ...(loggedAt !== undefined && { loggedAt: LoggedAt.parse(new Date(loggedAt)) }),
           })
           .where(and(eq(meal.userId, userId), eq(meal.id, mealId))),
       ),
