@@ -827,6 +827,26 @@ test.describe('food', () => {
       await expectFood(page, ['Tomato, Beef'], '383')
     })
 
+    test('answers 400 to an arrangement on a day that has not begun', async ({ page }) => {
+      const { id, name, ingredients } = await logMeal(page, [TOMATO, BEEF], 1)
+      const loggedAt = new Date(Date.now() + 2 * DAY_MS).toISOString()
+
+      const answer = await page.request.put('/api/meals/arrangement', {
+        data: {
+          meals: [{ id, name, loggedAt, ingredientIds: ingredients.map((one) => one.id) }],
+        },
+        headers: newRequest(),
+      })
+
+      expect(answer.status()).toBe(400)
+      expect(Problem.parse(await answer.json())).toMatchObject({
+        code: 'invalid_input',
+        errors: [{ field: 'loggedAt', detail: 'Send a day that has begun' }],
+      })
+      await page.reload()
+      await expectFood(page, ['Tomato, Beef383 kcal · 12:01 AM'], '383')
+    })
+
     for (const { method, path, data } of [
       { method: 'DELETE', path: `/api/meals/${randomUUID()}`, data: undefined },
       { method: 'DELETE', path: '/api/meals/tomato', data: undefined },
