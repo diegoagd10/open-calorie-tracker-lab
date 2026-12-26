@@ -1,10 +1,9 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { Param, and, desc, eq, gte, lt } from 'drizzle-orm'
 import { database } from '../../_shared/_lib/database'
 import type { LoggedAt } from '../../_shared/_lib/logged-at.model'
 import { waterContainer, waterEntry } from '../../_shared/_lib/schema'
 import type { DayRange } from './day-range.model'
 import { toLoggedAt } from './logged-at'
-import { loggedIn } from './logged-in'
 import type { NewWaterEntry, WaterEntry } from './api/models'
 import { tapTime } from './tap-time'
 import type { TimedWaterEdit } from './timed-edit.model'
@@ -39,12 +38,21 @@ const usedContainer = async (
   return found
 }
 
-export const findWaterEntries = async (userId: string, range: DayRange): Promise<WaterEntry[]> => {
+export const findWaterEntries = async (
+  userId: string,
+  { start, end }: DayRange,
+): Promise<WaterEntry[]> => {
   const db = await database()
   const rows = await db
     .select()
     .from(waterEntry)
-    .where(and(eq(waterEntry.userId, userId), loggedIn(waterEntry.loggedAt, range)))
+    .where(
+      and(
+        eq(waterEntry.userId, userId),
+        gte(waterEntry.loggedAt, new Param(start, waterEntry.loggedAt)),
+        lt(waterEntry.loggedAt, new Param(end, waterEntry.loggedAt)),
+      ),
+    )
     .orderBy(desc(waterEntry.loggedAt), desc(waterEntry.id))
   return rows.map(toWaterEntry)
 }
