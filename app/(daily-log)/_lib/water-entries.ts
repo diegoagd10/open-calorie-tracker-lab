@@ -1,11 +1,13 @@
 import { and, desc, eq } from 'drizzle-orm'
 import { database } from '../../_shared/_lib/database'
-import { LoggedAt } from '../../_shared/_lib/logged-at.model'
+import type { LoggedAt } from '../../_shared/_lib/logged-at.model'
 import { waterContainer, waterEntry } from '../../_shared/_lib/schema'
 import type { DayRange } from './day-range.model'
+import { toLoggedAt } from './logged-at'
 import { loggedIn } from './logged-in'
-import type { NewWaterEntry, WaterEntry, WaterEntryEdit } from './api/models'
+import type { NewWaterEntry, WaterEntry } from './api/models'
 import { tapTime } from './tap-time'
+import type { TimedWaterEdit } from './timed-edit.model'
 import type { UsedContainer } from './used-container.model'
 
 const toWaterEntry = ({
@@ -62,7 +64,7 @@ export const findWaterEntry = async (
 export const createWaterEntry = async (
   userId: string,
   { amount, containerId }: Pick<NewWaterEntry, 'amount' | 'containerId'>,
-  loggedAt: LoggedAt = LoggedAt.parse(new Date()),
+  loggedAt: LoggedAt = toLoggedAt(new Date()),
 ): Promise<WaterEntry> => {
   const container = containerId === undefined ? {} : await usedContainer(userId, containerId)
   const db = await database()
@@ -95,7 +97,7 @@ export const logTap = async (
 export const updateWaterEntry = async (
   userId: string,
   id: number,
-  { amount, loggedAt, containerId }: Omit<WaterEntryEdit, 'loggedAt'> & { loggedAt?: LoggedAt },
+  { amount, loggedAt, containerId }: TimedWaterEdit,
 ): Promise<WaterEntry | undefined> => {
   const container = containerId === undefined ? {} : await usedContainer(userId, containerId)
   if (!container) return undefined
